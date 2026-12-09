@@ -18,8 +18,8 @@ cannot keep up. The low-latency model is dropped.
 
 - DeepFilterNet3 beats DTLN on the reported perceptual measures (PESQ +0.66 ± 0.09, higher on 49 of 50 clips;
   DNSMOS OVRL +0.18, higher on 43 of 50), sends the band above 8 kHz that DTLN drops, and attenuates synthetic typing
-  by 45 dB once typing is steady, against 9 dB for DTLN (7.7 and 2.7 dB in the first 0.5 s). Its model costs 2.7 %
-  of a core on an M4, against 1.9 % for DTLN, and 11 MB to download against 6 MB.
+  by 45 dB once typing is steady, against 9 dB for DTLN (7.7 and 2.7 dB in the first 0.5 s). Its model costs 8.0 %
+  of a core on an Intel i7-10750H in Chromium 159, against 3.9 % for DTLN, and 11 MB to download against 6 MB.
 - The low-latency model (#22) brought nothing the standard one cannot: same quality (PESQ +0.02 ± 0.05, not significant),
   and its 20 ms of delay saved are also saved, at no cost, by a 1-frame gate lookahead (50.7 ms both). It cost three
   times the CPU, 38 MB to download, and let keystrokes through for the first half second.
@@ -27,9 +27,10 @@ cannot keep up. The low-latency model is dropped.
   get the 25 dB limit. Its lookahead can go from 3 frames to 1 (−20 ms, quality unchanged within ±0.02) if listeners
   do not mind the gate ramping open over one 10 ms frame instead of three when a word starts; this is a listening
   test, the metrics cannot settle it.
-- Not measured yet: an x86 laptop. Scaling the M4 figures by the 4.5× an i7-10750H took on the same build (below),
-  DeepFilterNet3 should stay around 1.2 ms per frame, inside the 2.67 ms quantum (the low-latency model would have
-  taken around 3.7 ms, outside it). Run the benchmark page on Intel and AMD laptops to confirm.
+- On an Intel i7-10750H laptop plugged in, DeepFilterNet3 takes 0.80 to 0.93 ms per frame in Chromium, Firefox and
+  WebKit (p95 at 35 to 41 % of the 2.67 ms quantum). On battery in power-saver mode, the same laptop takes 3.7 ms,
+  over the quantum, and DTLN's p95 reaches 93 to 113 % of its own 8 ms deadline (below). Not measured yet: AMD
+  laptops.
 
 ## Results
 
@@ -81,44 +82,60 @@ Attenuation of a synthetic typing clip (`typing()` in `eval.py`: typing 1-11 s, 
 
 ### Speed
 
-Apple M4 (10 cores), macOS 27, Playwright Chromium 145 and WebKit 26, `node run.mjs speed 5`: median of 5 rounds,
-engines alternated, a fresh browser context per run. "Work" is the model processing the worklet runs in its busiest
-render quantum, timed on the main thread (worklets have no `performance.now()`): one 480-sample frame for
-DeepFilterNet3, four 128-sample DTLN shifts (ADR 0006). It must fit in that quantum, with the worklet's own buffering
-and pause gate on top.
+Intel Core i7-10750H (6 cores, 12 threads, Dell XPS 15 9500), Ubuntu 26.04, plugged in, performance power profile,
+Playwright 1.65.2 (Chromium 159, Firefox 159, WebKit 27.2), `node run.mjs speed 5`: median of 5 rounds, engines
+alternated, a fresh browser context per run. "Work" is the model processing the worklet runs in its busiest render
+quantum, timed on the main thread (worklets have no `performance.now()`): one 480-sample frame for DeepFilterNet3,
+four 128-sample DTLN shifts (ADR 0006). It must fit in that quantum, with the worklet's own buffering and pause gate on
+top.
 
-| Chromium 145 | DTLN | DeepFilterNet3 | low latency (#22) |
-|---|---|---|---|
-| work, mean | 0.62 ms | 0.27 ms | 0.82 ms |
-| work, p95 | 0.68 ms | 0.29 ms | 0.96 ms |
-| work, max (worst run) | 0.97 ms | 1.23 ms | 2.00 ms |
-| deadline (one render quantum) | 8 ms | 2.67 ms | 2.67 ms |
-| p95 / deadline | 9 % | 11 % | 36 % |
-| CPU, share of one core | 1.9 % | 2.7 % | 8.2 % |
-| initialization, main thread | 72 ms | 360 ms | 1020 ms |
+| Chromium 159 | DTLN | DeepFilterNet3 |
+|---|---|---|
+| work, mean | 1.26 ms | 0.80 ms |
+| work, p95 | 1.47 ms | 0.93 ms |
+| work, max (worst run) | 2.91 ms | 1.75 ms |
+| deadline (one render quantum) | 8 ms | 2.67 ms |
+| p95 / deadline | 18 % | 35 % |
+| CPU, share of one core | 3.9 % | 8.0 % |
+| initialization, main thread | 142 ms | 628 ms |
 
-| WebKit 26 | DTLN | DeepFilterNet3 | low latency (#22) |
-|---|---|---|---|
-| work, mean / p95 | 0.59 / 0.70 ms | 0.32 / 0.42 ms | 0.80 / 0.94 ms |
-| work, max (worst run) | 3.72 ms | 9.96 ms | 1.64 ms |
-| CPU, share of one core | 1.8 % | 3.2 % | 8.0 % |
+| Firefox 159 | DTLN | DeepFilterNet3 |
+|---|---|---|
+| work, mean / p95 | 1.47 / 1.64 ms | 0.93 / 1.10 ms |
+| work, max (worst run) | 3.04 ms | 1.92 ms |
+| p95 / deadline | 21 % | 41 % |
+| CPU, share of one core | 4.6 % | 9.3 % |
+| initialization, main thread | 152 ms | 550 ms |
 
-The DTLN and DeepFilterNet3 columns are the runs in `results/`; the low-latency column comes from an earlier run of the
-same script on #22's branch, the same day. Single slow steps vary from run to run (WebKit's 9.96 ms is one step out of the
-10,000 of its five runs): read the mean and the p95, not the max.
+| WebKit 27.2 | DTLN | DeepFilterNet3 |
+|---|---|---|
+| work, mean / p95 | 1.49 / 1.88 ms | 0.82 / 1.00 ms |
+| work, max (worst run) | 5.26 ms | 2.18 ms |
+| p95 / deadline | 23 % | 38 % |
+| CPU, share of one core | 4.7 % | 8.2 % |
+| initialization, main thread | 193 ms | 827 ms |
+
+These are the runs in `results/`. Single slow steps vary from run to run: read the mean and the p95, not the max.
+The figures depend on what else the machine runs: with a desktop application taking most of a core, the same
+benchmark took 2 to 2.5 times longer.
+
+On battery, the benchmark page (three rounds) in the installed Chrome 158 and Firefox 158, same laptop:
+
+| | DTLN, mean / p95 | p95 / deadline | DeepFilterNet3, mean / p95 | p95 / deadline |
+|---|---|---|---|---|
+| Chrome 158, plugged in | 1.35 / 1.60 ms | 20 % | 0.86 / 1.00 ms | 38 % |
+| Chrome 158, battery, power saver | 6.14 / 7.40 ms | 93 % | 3.69 / 4.40 ms | 165 % |
+| Firefox 158, plugged in | 1.58 / 2 ms | 25 % | 0.92 / 2 ms | 75 % |
+| Firefox 158, battery, power saver | 6.57 / 9 ms | 113 % | 3.66 / 5 ms | 188 % |
+
+Firefox's page timings are rounded to the millisecond, so its p95 is coarse.
 
 Downloaded on first use (gzip as served): DTLN about 6 MB (LiteRT Wasm 2.6 MB, models 3.5 MB), DeepFilterNet3
-about 11 MB (Wasm 3.8 MB, model 7.6 MB), low latency (#22) about 38 MB (same Wasm, model 34.7 MB). Firefox was not run
-(Playwright's Firefox does not start on this Mac).
-
-x86: on an Intel i7-10750H, moufmouf measured the same DeepFilterNet3 build at 0.72 ms mean and 1.5 ms p95 per frame
-in Chrome ([#19](https://github.com/workadventure/noise-suppression/pull/19#issuecomment-5888669655)), 4.5× the M4
-figure of the time on the same protocol (0.16 ms). That run predates #20 (both stages always run), so it is not
-comparable with the table above; the benchmark page is what to run there now.
+about 11 MB (Wasm 3.8 MB, model 7.6 MB).
 
 ## Run it
 
-From the repository root, after `npm ci` and `npx playwright install chromium` (the scripts use the repository's Vite
+From the repository root, after `npm ci` and `npx playwright install chromium firefox webkit` (the scripts use the repository's Vite
 config and Playwright).
 
 ### Speed, on any machine

@@ -78,7 +78,7 @@
     "@types/node": "^25.9.2",
     "@vitest/browser": "^4.1.0",
     "@vitest/browser-playwright": "^4.1.0",
-    "playwright": "^1.58.2",
+    "playwright": "^1.65.2",
     "typescript": "^5.8.2",
     "vite": "^8.0.16",
     "vite-plugin-static-copy": "^4.1.1",
