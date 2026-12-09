@@ -53,7 +53,7 @@ npm install @workadventure/noise-suppression
 | PESQ-WB / DNSMOS OVRL | 2.97 / 3.20 | 2.31 / 3.02 |
 | Keystrokes removed (steady typing) | 45 dB (7.7 dB in the first 0.5 s) | 9 dB (2.7 dB in the first 0.5 s) |
 | Delay added | 71 ms (51 ms with `pauseGateLookaheadFrames: 1`) | 48 ms |
-| Model CPU on an Apple M4 | 2.7 % of a core | 1.9 % |
+| Model CPU on an Intel i7-10750H (Chromium 159) | 8.0 % of a core | 3.9 % |
 | Download | about 11 MB | about 6 MB |
 
 PESQ-WB estimates wideband speech quality and DNSMOS OVRL the overall quality a
@@ -62,7 +62,7 @@ only, not the worklet's buffering and pause gate.
 
 - **DeepFilterNet3** is the default choice: it keeps the whole voice band and
   scores above DTLN on the reported perceptual measures, with a higher PESQ-WB on
-  49 of 50 test clips, for a little more CPU.
+  49 of 50 test clips, for about twice the CPU of DTLN.
 - **DTLN** is the lightest and the smallest download. It sends nothing above
   8 kHz, so voices sound muffled, and it barely removes keystrokes. Use it as the
   fallback where DeepFilterNet3 cannot keep up (see `onOverload`).
